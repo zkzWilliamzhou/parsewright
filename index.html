@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Parsewright steps through HTML tree construction: token stream, insertion mode, open-element stack, foster parenting, and formatting recovery.">
+  <title>Parsewright — HTML tree-construction visualizer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f7f2e8'/%3E%3Cpath d='M6 7h20M6 12h14M6 17h18M6 22h11M6 27h16' stroke='%23295a72' stroke-width='2'/%3E%3Cpath d='M17 12l4 5-4 5' stroke='%23c4612f' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#stage">Skip to stepper</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div>
+        <p class="eyebrow">Parser workbench</p>
+        <h1>Parsewright</h1>
+      </div>
+    </div>
+    <p class="tagline">The tree you got is not the tree you wrote.</p>
+    <div class="masthead-actions">
+      <button class="button ghost" type="button" id="method-button">Method &amp; limits</button>
+      <button class="button" type="button" id="parse-button">Parse <span class="kbd">⌘↵</span></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="panel source-panel" aria-labelledby="source-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Source</p>
+          <h2 id="source-title">Markup</h2>
+        </div>
+        <span class="local-badge">Local only</span>
+      </div>
+
+      <label class="field">
+        <span>Sample</span>
+        <select id="sample-select"></select>
+      </label>
+      <p class="hint" id="sample-description"></p>
+
+      <label class="field editor-field">
+        <span>HTML source</span>
+        <textarea id="html-input" spellcheck="false" autocomplete="off"></textarea>
+      </label>
+
+      <section class="tokens-section" aria-labelledby="tokens-title">
+        <div class="subheading">
+          <h3 id="tokens-title">Token stream</h3>
+          <span class="hint-inline" id="token-count">0 tokens</span>
+        </div>
+        <div class="token-list" id="token-list"></div>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage" tabindex="-1" aria-labelledby="stage-title">
+      <div class="stage-heading">
+        <div>
+          <p class="eyebrow">Step-through</p>
+          <h2 id="stage-title">Tree construction</h2>
+        </div>
+        <div class="stats" id="stats" aria-live="polite">
+          <span><strong>—</strong> tokens</span>
+          <span><strong>—</strong> steps</span>
+          <span><strong>—</strong> nodes</span>
+          <span><strong>—</strong> issues</span>
+        </div>
+      </div>
+
+      <div class="stepper" aria-label="Step controls">
+        <button class="button ghost small" type="button" id="prev-button" aria-label="Previous step">← Prev</button>
+        <input type="range" id="step-slider" min="0" max="0" value="0" aria-label="Tree construction step">
+        <button class="button ghost small" type="button" id="next-button" aria-label="Next step">Next →</button>
+        <output id="step-output" for="step-slider">0 / 0</output>
+      </div>
+
+      <div class="decision-card" id="decision-card">
+        <div class="decision-token">
+          <span class="token-kind" id="current-kind">—</span>
+          <code id="current-token">No tokens yet</code>
+        </div>
+        <div class="mode-flow">
+          <span id="mode-before">initial</span>
+          <span class="arrow" aria-hidden="true">→</span>
+          <strong id="mode-after">initial</strong>
+        </div>
+        <p class="action" id="current-action">Parse a document to see the first decision.</p>
+      </div>
+
+      <div class="tree-grid">
+        <section class="tree-panel" aria-labelledby="teach-title">
+          <div class="subheading">
+            <h3 id="teach-title">Teaching tree at this step</h3>
+            <span class="hint-inline">stack: <span id="stack-inline">—</span></span>
+          </div>
+          <pre class="tree-view" id="teach-tree">#document</pre>
+          <div class="stack-row" id="stack-row" aria-label="Open element stack"></div>
+        </section>
+
+        <section class="tree-panel" aria-labelledby="browser-title">
+          <div class="subheading">
+            <h3 id="browser-title">Browser's final tree</h3>
+            <span class="hint-inline">DOMParser, after sanitizing</span>
+          </div>
+          <pre class="tree-view" id="browser-tree">—</pre>
+          <div class="preview-wrap">
+            <iframe id="preview-frame" title="Parsed document preview" sandbox="allow-same-origin"></iframe>
+          </div>
+        </section>
+      </div>
+
+      <div class="stage-footer">
+        <p class="status" id="status" role="status" aria-live="polite">Ready.</p>
+        <p class="hint">Differences between the two trees are expected: the teaching parser covers common recovery cases, not the full specification.</p>
+      </div>
+    </section>
+
+    <aside class="panel diagnostics-panel" aria-labelledby="diagnostics-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Parser notes</p>
+          <h2 id="diagnostics-title">Findings</h2>
+        </div>
+        <span class="count-badge" id="diagnostic-count">0</span>
+      </div>
+      <div class="filters" role="group" aria-label="Filter findings">
+        <button class="filter active" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter" type="button" data-filter="warning" aria-pressed="false">Warnings</button>
+        <button class="filter" type="button" data-filter="info" aria-pressed="false">Info</button>
+      </div>
+      <div class="diagnostics-list" id="diagnostics-list">
+        <div class="empty-diagnostics"><p>Parse a document to see implied elements, foster parenting, formatting recovery, and caps.</p></div>
+      </div>
+      <div class="legend">
+        <p><span class="dot warning"></span> Warning: the parser had to repair the markup.</p>
+        <p><span class="dot info"></span> Info: a decision worth seeing.</p>
+      </div>
+      <div class="report-actions">
+        <button class="button ghost small" type="button" id="copy-report">Copy report</button>
+        <button class="button ghost small" type="button" id="reset-button">Reset sample</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>Parsewright</strong> is a local, open-source teaching parser. It is not a conformance suite.</p>
+    <p>MIT · <a href="./docs/architecture.md">Architecture</a></p>
+  </footer>
+
+  <dialog id="method-dialog" aria-labelledby="method-title">
+    <div class="dialog-heading">
+      <div>
+        <p class="eyebrow">Method</p>
+        <h2 id="method-title">What Parsewright teaches</h2>
+      </div>
+      <button class="icon-button" type="button" id="close-method" aria-label="Close method dialog">×</button>
+    </div>
+    <div class="dialog-body">
+      <p>Parsewright tokenizes the source and walks a simplified tree-construction state machine. At each token it records the insertion mode, the open-element stack, active formatting elements, the action taken, and a tree snapshot.</p>
+      <h3>It teaches</h3>
+      <ul>
+        <li>Implied html, head, body, tbody, and paragraph closes.</li>
+        <li>Foster parenting of misplaced table content.</li>
+        <li>Raw text elements such as style, script, and textarea.</li>
+        <li>Misnested formatting and reconstruction of active formatting elements.</li>
+        <li>Stray close tags and duplicate attributes.</li>
+      </ul>
+      <h3>It does not implement</h3>
+      <ul>
+        <li>The full WHATWG tokenizer or every insertion mode.</li>
+        <li>The complete adoption agency algorithm or complex foreign-content rules.</li>
+        <li>Exact browser error recovery for every malformed document.</li>
+      </ul>
+      <p>The browser tree panel is a separate, real parser result. Comparing the two is the point: when they differ, the gap is a topic worth researching, not a bug to assume.</p>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

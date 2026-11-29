@@ -1,0 +1,16 @@
+{
+  "name": "parsewright",
+  "version": "0.1.0",
+  "description": "Step through HTML tree construction: token stream, insertion modes, open-element stack, foster parenting, and formatting recovery.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:browser": "node scripts/browser-smoke.mjs",
+    "start": "node scripts/serve.mjs"
+  },
+  "keywords": ["html", "parser", "tree-construction", "devtools", "education"],
+  "engines": { "node": ">=20" },
+  "devDependencies": { "playwright-core": "^1.55.0" }
+}

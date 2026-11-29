@@ -1,0 +1,14 @@
+{
+  "name": "parsewright",
+  "description": "Step through HTML tree construction with token stream, insertion modes, open-element stack, foster parenting, and formatting recovery.",
+  "topics": [
+    "html",
+    "parser",
+    "tree-construction",
+    "devtools",
+    "education"
+  ],
+  "license": "MIT",
+  "owner": "zkzWilliamzhou",
+  "visibility": "public (manual confirmation required)"
+}
